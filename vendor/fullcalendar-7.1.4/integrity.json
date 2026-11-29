@@ -1,0 +1,63 @@
+{
+  "url": "https://registry.npmjs.org/fullcalendar/-/fullcalendar-7.1.4.tgz",
+  "integrity": "sha512-RLaHmd8rkoIha1QHVana64v/Dq5rGFft5Yo25sp48D5isoCR2et5OZ+VOPdjvW/CSfa12WYlOqAz94yTt4728A==",
+  "files": {
+    "all/global.js": "876f44ba2f28e4ede028ebb60ec0b0eecfc10125ed22c972a79953bc888ea756",
+    "themes/monarch/global.js": "dda0bd22124bd6b4501d39ff8e237e7ab5ee63e576b322f953f795abb34b6997",
+    "skeleton.css": "72c9dcbb3c940998070a89e1414a828916c550e2e34780247e8a14cf936386cc",
+    "themes/monarch/theme.css": "26069600025671df4fb01049f9bb17728fa0a62567ab88511f93fc4e1a7f3902",
+    "themes/monarch/palettes/blue.css": "c76831e3304ef0503065f2733a0ad0682a42fe52af472b877d77a2b61181969e",
+    "locales/zh-cn/global.js": "e478f83c7e9c6d297a9860d4ad2405df803c0151600ce9c99b56a055015a2be1",
+    "LICENSE.md": "000882c713ee4c9729c7eeafbebb04a98a633517c2e95f1258fc488853124df3",
+    "licenses/fullcalendar-core-7.1.4-LICENSE.md.txt": "000882c713ee4c9729c7eeafbebb04a98a633517c2e95f1258fc488853124df3",
+    "licenses/full-ui-headless-calendar-7.1.4-LICENSE.md.txt": "000882c713ee4c9729c7eeafbebb04a98a633517c2e95f1258fc488853124df3",
+    "licenses/preact-10.29.8-LICENSE.txt": "1fe6958409c8c257a70c587a18b6f7f412b179b456630790d30b2ec9a8e4b7d4",
+    "licenses/temporal-polyfill-1.0.7-LICENSE.txt": "c29814b29591d08896b63870ffdd652785f5b2e3f902860645f00871b596068d",
+    "licenses/temporal-spec-1.0.1-LICENSE.txt": "fea66f1be8df22727cd9750a85865270949107151b6414986c23ebe1929f66b3",
+    "licenses/temporal-utils-1.0.4-LICENSE.txt": "c29814b29591d08896b63870ffdd652785f5b2e3f902860645f00871b596068d"
+  },
+  "licenseReferences": [
+    {
+      "package": "@fullcalendar/core",
+      "version": "7.1.4",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/@fullcalendar/core/-/core-7.1.4.tgz",
+      "file": "licenses/fullcalendar-core-7.1.4-LICENSE.md.txt"
+    },
+    {
+      "package": "@full-ui/headless-calendar",
+      "version": "7.1.4",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/@full-ui/headless-calendar/-/headless-calendar-7.1.4.tgz",
+      "file": "licenses/full-ui-headless-calendar-7.1.4-LICENSE.md.txt"
+    },
+    {
+      "package": "preact",
+      "version": "10.29.8",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/preact/-/preact-10.29.8.tgz",
+      "file": "licenses/preact-10.29.8-LICENSE.txt"
+    },
+    {
+      "package": "temporal-polyfill",
+      "version": "1.0.7",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/temporal-polyfill/-/temporal-polyfill-1.0.7.tgz",
+      "file": "licenses/temporal-polyfill-1.0.7-LICENSE.txt"
+    },
+    {
+      "package": "temporal-spec",
+      "version": "1.0.1",
+      "license": "Apache-2.0",
+      "url": "https://registry.npmjs.org/temporal-spec/-/temporal-spec-1.0.1.tgz",
+      "file": "licenses/temporal-spec-1.0.1-LICENSE.txt"
+    },
+    {
+      "package": "temporal-utils",
+      "version": "1.0.4",
+      "license": "MIT",
+      "url": "https://registry.npmjs.org/temporal-utils/-/temporal-utils-1.0.4.tgz",
+      "file": "licenses/temporal-utils-1.0.4-LICENSE.txt"
+    }
+  ]
+}

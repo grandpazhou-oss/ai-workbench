@@ -1,0 +1,13 @@
+.DS_Store
+node_modules/
+evidence/
+数据/
+我的AI推进工作台.html
+*.zip
+*.receipt.json
+*.log
+*.local
+.env
+.env.*
+*.xlsx
+!AI推进工作台_正式空白模板_v1.2.0_20261112.xlsx

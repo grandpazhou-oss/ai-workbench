@@ -1,0 +1,13 @@
+#resume-loading{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;background:var(--bg,#f5f7fa);color:var(--text,#00132c);font-size:18px}
+.resume-line{display:block;font-size:12px;color:#126344;line-height:1.5;max-width:100%;overflow-wrap:anywhere}
+.resume-line.resume-error{color:#b02232;font-weight:600}
+[data-theme="dark"] .resume-line{color:#7ed8b2}
+[data-theme="dark"] .resume-line.resume-error{color:#ffacb5}
+#resume-list small{display:block;color:var(--muted,#687789);font-size:12px}
+
+#work-protection{z-index:3000;padding:16px;overflow:auto}
+#work-protection .box{max-width:660px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;overflow-wrap:anywhere}
+#work-protection .mact{display:flex;flex-wrap:wrap;gap:8px}
+#work-protection button{white-space:normal}
+.fictional-origin{display:block;color:#9b3a08;font-weight:700;font-size:12px}
+[data-theme="dark"] .fictional-origin{color:#ffca8a}
