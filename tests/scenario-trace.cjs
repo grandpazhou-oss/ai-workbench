@@ -27,6 +27,14 @@ async function run(page) {
   page.on('dialog', d => { dialogs.push(d.message()); return d.dismiss(); });
   page.on('request', r => { if (/^https?:/.test(r.url())) requests.push(r.url()); });
   page.on('download', d => downloads.push(d.suggestedFilename()));
+  // Probe the delegation boundaries with misplaced controls a normal page never renders.
+  async function clickOutsideScope(host, attrs) {
+    await page.locator(host).evaluate((el,data)=>{
+      const button=document.createElement('button');
+      button.type='button';Object.assign(button.dataset,data);
+      el.append(button);button.click();button.remove();
+    },attrs);
+  }
   // Fix the business day without freezing mock latency, timers or IndexedDB.
   await page.clock.setFixedTime(new Date('2026-12-14T04:00:00Z'));
   await page.goto(url);
@@ -151,6 +159,8 @@ async function run(page) {
             assert(row.modalTitle, JSON.stringify(entry));
             if (entry.act === 'new-release') await field('appId',entry.id);
             if (!appended && entry.act === 'edit' && /人工登记/.test(row.modalTitle)) {
+              await clickOutsideScope('#modal [role=dialog]', {act:'project-timing',id});
+              await view('project');
               const next = await step(page.locator('#modal [data-act=append-history]'),
                 () => field('supersedesId',entry.id));
               assert.equal(next.formId,'edit-form');
@@ -198,7 +208,11 @@ async function run(page) {
   await page.setViewportSize({width:1440,height:900});
 
   scene = '本地模拟分析';
+  await clickOutsideScope('#page', {act:'append-history',t:'acceptance',id:sampleDB.acceptance[0].id});
+  assert.equal(await page.locator('#modal [role=dialog]').count(),0);
+  await clickOutsideScope('#page', {act:'analysis-provider'});
   await go('analysis');
+  assert.match(await page.locator('.analysis-provider strong').innerText(), /Provider 未配置/);
   await step(act('analysis-provider'));
   assert.match(await page.locator('.analysis-provider strong').innerText(), /本地模拟已启用/);
   await step(act('analysis-type','[data-id=project_deep_dive]'));

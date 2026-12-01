@@ -95,26 +95,23 @@ function openAnalysisDraft(draft,report) {
     toast('已人工登记待确认事项。请按文件状态写回或下载 Excel 备份。');
   });
 }
-function handleAnalysisDraftAction(act,id) {
-  if (!['analysis-make-draft','analysis-review-draft','analysis-registered'].includes(act)) return false;
-  const state=analysisUI(),reports=analysisReports(meta);
-  if (act==='analysis-make-draft') {
-    const report=reports.find(r=>r.id===state.reportId);
-    try {
-      const index=Number(id);
-      const previous=analysisDrafts(meta).find(d=>d.analysisId===report?.id&&d.index===index);
-      const draft=previous||makeAnalysisDraft(report,index,DB,meta);
-      const saved=previous?analysisPersisted(meta,'draft',draft.id):storeAnalysis(meta,'draft',draft);
-      state.tab='drafts';state.status='';state.error='';analysisRender('[data-act="analysis-review-draft"]');
-      window.scrollTo(0,0);
-      toast(previous?'已打开已有草稿':saved?'草稿已保存，等待人工复核':'本机存储写入失败，草稿保留在当前会话');
-    } catch(error) {toast(error.message);}
-  } else if (act==='analysis-review-draft') {
-    const draft=analysisDrafts(meta).find(r=>r.id===id);
-    if (draft) openAnalysisDraft(draft,reports.find(r=>r.id===draft.analysisId));
-  } else if (act==='analysis-registered') {
-    const row=DB.pending.find(r=>r.id===id&&r['_x:分析草稿编号']);
-    if (row) openForm('pending',row,row.projectId||'');
-  } else return false;
-  return true;
+function createRecommendationDraft(id,state) {
+  const report=currentAnalysisReport(state.reportId);
+  try {
+    const index=Number(id);
+    const previous=analysisDrafts(meta).find(d=>d.analysisId===report?.id&&d.index===index);
+    const draft=previous||makeAnalysisDraft(report,index,DB,meta);
+    const saved=previous?analysisPersisted(meta,'draft',draft.id):storeAnalysis(meta,'draft',draft);
+    state.tab='drafts';state.status='';state.error='';analysisRender('[data-act="analysis-review-draft"]');
+    window.scrollTo(0,0);
+    toast(previous?'已打开已有草稿':saved?'草稿已保存，等待人工复核':'本机存储写入失败，草稿保留在当前会话');
+  } catch(error) {toast(error.message);}
+}
+function reviewAnalysisDraft(id) {
+  const draft=analysisDrafts(meta).find(r=>r.id===id);
+  if (draft) openAnalysisDraft(draft,currentAnalysisReport(draft.analysisId));
+}
+function openRegisteredAnalysisDraft(id) {
+  const row=DB.pending.find(r=>r.id===id&&r['_x:分析草稿编号']);
+  if (row) openForm('pending',row,row.projectId||'');
 }
