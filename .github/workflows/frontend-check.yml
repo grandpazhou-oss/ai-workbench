@@ -2,79 +2,101 @@ name: frontend-check
 
 on:
   pull_request:
-  push:
-    branches: ['refactor/**', 'feat/**']
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     env:
       HTML: AI推进管理工作台_v1.3.1_20261113.html
       CHROME_PATH: /usr/bin/google-chrome
+      LOGS: ${{ github.workspace }}/logs
     steps:
+      - name: Prepare log folder
+        run: mkdir -p "$LOGS"
+
       - name: Checkout branch under test
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: pr
 
       - name: Checkout baseline (main)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.base.sha || 'main' }}
           path: base
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
 
-      - name: Build baseline
+      - name: 1 Build baseline
         working-directory: base
-        run: node source/build.mjs
+        run: node source/build.mjs 2>&1 | tee "$LOGS/1-build-base.log"
 
-      - name: Build branch
+      - name: 2 Build branch
         working-directory: pr
         run: |
           cp "$HTML" /tmp/committed.html
-          node source/build.mjs
-
-      - name: Committed HTML vs rebuilt (warning only until step 6)
-        working-directory: pr
-        run: |
+          node source/build.mjs 2>&1 | tee "$LOGS/2-build-pr.log"
           if cmp -s /tmp/committed.html "$HTML"; then
-            echo "Committed HTML matches rebuild."
+            echo "Committed HTML matches rebuild." | tee -a "$LOGS/2-build-pr.log"
           else
             echo "::warning::Committed HTML differs from a fresh build of this branch."
+            echo "WARNING: committed HTML differs from rebuild" | tee -a "$LOGS/2-build-pr.log"
           fi
 
-      - name: Install test dependencies
+      - name: 3 Install test dependencies
         working-directory: pr/tests
-        run: npm ci
+        run: npm ci 2>&1 | tee "$LOGS/3-npm-ci.log"
 
-      - name: Golden snapshot - baseline
-        run: node pr/tests/golden-snapshot.cjs "base/$HTML" out/base.json
+      - name: 4 Golden snapshot - baseline
+        run: timeout 300 node pr/tests/golden-snapshot.cjs "base/$HTML" out/base.json 2>&1 | tee "$LOGS/4-snapshot-base.log"
 
-      - name: Golden snapshot - branch
-        run: node pr/tests/golden-snapshot.cjs "pr/$HTML" out/pr.json
+      - name: 5 Golden snapshot - branch
+        run: timeout 300 node pr/tests/golden-snapshot.cjs "pr/$HTML" out/pr.json 2>&1 | tee "$LOGS/5-snapshot-pr.log"
 
-      - name: Compare business results
-        run: node pr/tests/compare-golden.cjs out/base.json out/pr.json
+      - name: 6 Compare business results
+        run: node pr/tests/compare-golden.cjs out/base.json out/pr.json 2>&1 | tee "$LOGS/6-compare.log"
 
-      - name: Existing calendar test
+      - name: 7 Existing calendar test
         working-directory: pr
-        run: xvfb-run -a node tests/v131-calendar.cjs
+        run: timeout 300 xvfb-run -a node tests/v131-calendar.cjs 2>&1 | tee "$LOGS/7-calendar.log"
+
+      - name: Post result to PR
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### frontend-check #${{ github.run_number }}: ${STATUS}"
+            echo "commit ${{ github.event.pull_request.head.sha }}"
+            for f in "$LOGS"/*.log; do
+              [ -f "$f" ] || continue
+              echo "<details><summary>$(basename "$f")</summary>"
+              echo
+              echo '```'
+              tail -n 60 "$f" | cut -c1-400
+              echo '```'
+              echo "</details>"
+            done
+          } > comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file comment.md
 
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: frontend-check-${{ github.run_number }}
           path: |
             pr/${{ env.HTML }}
             out/
+            logs/
             pr/evidence/
           if-no-files-found: ignore
