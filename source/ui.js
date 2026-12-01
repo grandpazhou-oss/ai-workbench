@@ -123,44 +123,6 @@ function openForm(t,row,pid,options={}){
   try{BusinessCommands.execute(staged,context)}catch(e){document.getElementById('form-error').textContent=e.message;return}if(t==='batches'&&isNew){ui.tProj=o.projectId;ui.batch=o.id}closeModal(true);render();toast(quick&&isNew?'已记入需求池，可后续补充；当前修改尚未确认写入原文件':t==='batches'&&isNew?'已新增并切换到该批次；当前修改尚未确认写入原文件':'记录已更新；当前修改尚未确认写入原文件');
  });
 }
-function overview(){
- const active=DB.projects.filter(p=>p.archived!=='是'),todayDate=today(),alerts=[];
- const activeRecord=r=>!r.projectId||active.some(p=>p.id===r.projectId);
- for(const p of active){const g=gate(DB,p.id,'',setting('报告截至日'));
-  if(g.result==='可提交评审'&&!validDecision(DB,p,g.calc.batch))alerts.push({name:'待决策',text:p.name+'：可提交评审',nav:'judge'});
-  else if(g.result!=='可提交评审')alerts.push({name:'阻断 / 待确认',text:p.name+'：'+g.reasons.join('；'),nav:'judge'});
-  if(!p.businessOwner)alerts.push({name:'无人负责',text:p.name+'：业务负责人待补',t:'projects',id:p.id});
-  if(p.nextDue&&p.nextDue<todayDate)alerts.push({name:'逾期',text:p.name+'：下一动作 '+p.nextDue,t:'projects',id:p.id});
- }
- for(const q of DB.pending.filter(q=>activeRecord(q)&&!pendingClosed(q))){
-  if(!q.owner)alerts.push({name:'无人负责',text:q.item,t:'pending',id:q.id});
-  if(q.due&&q.due<todayDate)alerts.push({name:'逾期',text:q.item+'（'+q.due+'）',t:'pending',id:q.id});
- }
- for(const q of DB.pending.filter(q=>activeRecord(q)&&q.status==='已确认'&&!pendingClosed(q)))alerts.push({name:'历史关闭待核验',text:q.item+'：主责任人、关闭日期或结论待补',t:'pending',id:q.id});
- for(const m of DB.milestones.filter(m=>activeRecord(m)&&!m.actualEnd)){
-  if(!m.owner)alerts.push({name:'无人负责',text:projName(m.projectId)+'：里程碑 '+m.name,t:'milestones',id:m.id});
-  if(m.planEnd&&m.planEnd<todayDate)alerts.push({name:'逾期',text:projName(m.projectId)+'：里程碑 '+m.name+'（'+m.planEnd+'）',t:'milestones',id:m.id});
- }
- for(const a of DB.acceptance.filter(a=>activeRecord(a)&&a.status==='通过'&&(!a.confirmer||!goodEvidence(a.evidence)||!a.date||!a.version)))alerts.push({name:'待补证据',text:projName(a.projectId)+'：'+a.check,t:'acceptance',id:a.id});
- for(const a of DB.acceptance.filter(a=>activeRecord(a)&&a.status==='不适用'&&blank(a.naReason)))alerts.push({name:'待补证据',text:projName(a.projectId)+'：'+a.check+' 的不适用理由待补',t:'acceptance',id:a.id});
- for(const a of DB.apps.filter(a=>activeRecord(a)&&a.reviewDate&&a.reviewDate<=todayDate))alerts.push({name:'复审到期',text:a.name+'（'+a.reviewDate+'）',t:'apps',id:a.id});
- const groups=['待决策','阻断 / 待确认','逾期','无人负责','待补证据','复审到期','历史关闭待核验'];
- return head('总览','管理提醒基准日 '+todayDate+'。系统建议最高为“可提交评审”；决定、确认与身份均为人工登记。')+
-  '<div class="card"><h3>优先处理</h3>'+groups.map(name=>{const list=alerts.filter(x=>x.name===name);
-   return '<details class="alert-group"'+(name==='阻断 / 待确认'&&list.length?' open':'')+'><summary>'+esc(name)+'：'+list.length+' 项</summary><div class="list">'+
-   (list.map(x=>'<div class="it"><span style="flex:1">'+esc(x.text)+'</span>'+
-   (x.t?actionButton('处理','edit','data-t="'+x.t+'" data-id="'+esc(x.id)+'"','sm'):actionButton('查看','navigate','data-to="'+x.nav+'"','sm'))+'</div>').join('')||'<div class="muted">暂无</div>')+'</div></details>'}).join('')+'</div>'+
-  '<div class="grid g3" style="margin-top:14px">'+active.map(p=>{const g=gate(DB,p.id),c=g.calc;
-   return '<div class="card"><h3>'+esc(p.name)+' '+badge(p.stage)+'</h3><div class="row"><span class="k">系统建议</span><span>'+badge(g.result)+'</span></div><div class="row"><span class="k">当前人工决定</span><span>'+badge(g.decision.label)+'</span></div>'+
-    '<div class="row"><span class="k">负责人</span><span>'+esc(p.businessOwner||'待补充')+'</span></div><div class="row"><span class="k">下一动作</span><span>'+esc(p.nextAction||'待补充')+' / '+esc(p.nextDue||'待补充')+'</span></div>'+
-    '<div class="row"><span class="k">有效样本 基线 / 试用'+(c.provisional?'（暂估）':'')+'</span><span>'+c.nB+' / '+c.nR+'</span></div><div class="row"><span class="k">效率缩短率'+(c.provisional?'（暂估）':'')+'</span><span>'+pct(c.short)+'</span></div>'+
-    '<div class="flag">'+esc(g.reasons.join('；')||'具备提交评审条件，决定由人工登记')+'</div>'+actionButton('项目详情','project','data-id="'+esc(p.id)+'"','sm')+' '+actionButton('编辑项目','edit','data-t="projects" data-id="'+esc(p.id)+'"','sm')+
-    '<details><summary>项目详情：质量、证据和决定</summary><div class="row"><span class="k">试用质量</span><span>已评价 '+c.T.qualityN+'/'+c.T.total+'；差错率 '+pct(c.eR)+'</span></div>'+
-    '<div class="row"><span class="k">技术 / 收益负责人</span><span>'+esc(p.techOwner||'待补充')+' / '+esc(p.benefitOwner||'待补充')+'</span></div>'+
-    '<b>验收与证据</b><div class="list">'+(DB.acceptance.filter(a=>a.projectId===p.id).map(a=>'<div class="it"><span style="flex:1">'+esc(a.item+'：'+a.check+'｜'+a.status+'｜证据：'+(a.evidence||'待补')+'｜确认人：'+(a.confirmer||'待补'))+'</span>'+actionButton('处理','edit','data-t="acceptance" data-id="'+esc(a.id)+'"','sm')+'</div>').join('')||'<div class="muted">尚未登记</div>')+'</div>'+
-    '<b>人工决定</b><div class="list">'+(DB.reviews.filter(r=>r.projectId===p.id).map(r=>'<div class="it"><span style="flex:1">'+esc((r.decision||'历史记录')+'｜'+(r.decider||'决定人待补')+'｜'+(r.date||'日期待补')+'｜版本 '+(r.version||'待补')+'｜依据 '+(r.evidence||'待补'))+'</span>'+actionButton('查看','edit','data-t="reviews" data-id="'+esc(r.id)+'"','sm')+'</div>').join('')||'<div class="muted">尚未关联人工决定</div>')+'</div>'+
-    '<details><summary>计算明细</summary><div class="trace">'+esc(c.trace)+'</div></details></details></div>'}).join('')+'</div>';
-}
 function gantt(){
  const rows=DB.milestones.filter(m=>validDate(normDate(m.planStart))&&validDate(normDate(m.planEnd)));
  if(!rows.length)return '<div class="card empty">登记计划开始和完成日期后显示进度条。</div>';
@@ -239,7 +201,8 @@ function settingsPage(){
   '<details class="card settings-section"><summary>旧版手动草稿（兼容入口）</summary><label><input type="checkbox" data-change="draft"'+(draftEnabled?' checked':'')+'> 启用本机浏览器草稿（仅此浏览器；可能因隐私模式或配额失败）</label><p>'+esc(draftMessage)+'</p>'+
   '<div class="list">'+(drafts().map(d=>'<div class="it"><span style="flex:1">'+esc(d.kind+'｜'+d.id+'｜修订 '+d.revision+'｜'+d.at)+'</span>'+actionButton('恢复','restore','data-key="'+esc(d.key)+'"','sm')+actionButton('清除','clear-draft','data-key="'+esc(d.key)+'"','sm')+'</div>').join('')||'<div class="empty">没有本机草稿</div>')+'</div></details>';
 }
-const PAGES={analysis:analysisPage,overview,progress,timing,judge,effect,review,requirements:()=>simplePage('requirements','登记业务需求及关联项目。'),apps:()=>simplePage('apps','记录运行负责人、范围、版本、复审日和回退说明。'),costs:()=>simplePage('costs','金额按币种、期间和状态分组；用量按单位和计费维度分组。'),settings:settingsPage};
+// overview 由 overview-ui.js 设置为 workspaceOverview（旧版 overview() 已删除）。
+const PAGES={analysis:analysisPage,overview:null,progress,timing,judge,effect,review,requirements:()=>simplePage('requirements','登记业务需求及关联项目。'),apps:()=>simplePage('apps','记录运行负责人、范围、版本、复审日和回退说明。'),costs:()=>simplePage('costs','金额按币种、期间和状态分组；用量按单位和计费维度分组。'),settings:settingsPage};
 function render(){const focus=uiFocusKey();calendarDestroy();renderTop();const warning=meta.kind==='示例数据'?'所有数据仅供演示，不能写回正式文件。重开返回上次工作。':meta.kind==='来源待确认'?'来源待确认，仅可下载副本，不能写回原文件。':'';
  pageEl.innerHTML='<div class="page" data-view="'+esc(cur)+'">'+(resumeState.notice?'<div class="banner" role="status">'+esc(resumeState.notice)+'</div>':'')+(warning?'<div class="banner">数据性质：'+esc(meta.kind)+'。'+warning+(meta.kind==='示例数据'&&resumeState.active?actionButton('返回上次工作','resume-return'):'')+'</div>':'')+(ui.calendarReturn&&cur==='project'?'<div class="tools">'+actionButton('返回推进日历','cal-back')+'</div>':'')+(PAGES[cur]||PAGES.overview)()+'<p class="data-notice">责任、业务确认与决定均为人工登记；系统未验证身份或电子签署。</p></div>';mountCalendar();restoreUiFocus(focus)}
 
