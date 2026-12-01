@@ -274,8 +274,9 @@ function deleteRecord(t,id){
  const staged=clone(DB);staged[t]=staged[t].filter(x=>x.id!==id);runBusinessUI(staged,'记录已删除');
 }
 // 操作登记表：data-act → 处理函数（参数为被点击的按钮）。
-// 未登记的操作在此忽略，由其他模块各自的监听处理。
+// 工作区与弹窗分别分发；弹窗操作登记在 modal 子表。
 const UI_ACTIONS={
+ modal:{close:()=>closeModal(),errors:()=>exportIssues()},
  theme:()=>setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'),
  navigate:b=>{cur=b.dataset.to;render();window.scrollTo(0,0)},
  open:()=>doOpen(),
@@ -298,13 +299,20 @@ const UI_ACTIONS={
  restore:b=>restoreDraft(b.dataset.key),
  'clear-draft':b=>clearDraft(b.dataset.key)
 };
+function dispatchUIAction(actions,event){
+ const button=event.target.closest('[data-act]');
+ if(!button||!Object.hasOwn(actions,button.dataset.act))return;
+ const handler=actions[button.dataset.act];
+ if(typeof handler==='function')handler(button);
+}
 root.addEventListener('click',e=>{
  const nav=e.target.closest('[data-nav]');if(nav){e.preventDefault();cur=nav.dataset.nav;render();window.scrollTo(0,0);return}
- const b=e.target.closest('[data-act]');if(!b)return;
- const handler=Object.prototype.hasOwnProperty.call(UI_ACTIONS,b.dataset.act)?UI_ACTIONS[b.dataset.act]:null;
- if(handler)handler(b);
+ dispatchUIAction(UI_ACTIONS,e);
 });
-document.getElementById('modal').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&b.dataset.act==='close'||e.target.classList.contains('modal'))closeModal();else if(b&&b.dataset.act==='errors')exportIssues()});
+document.getElementById('modal').addEventListener('click',e=>{
+ if(e.target.classList.contains('modal'))closeModal();
+ else dispatchUIAction(UI_ACTIONS.modal,e);
+});
 document.addEventListener('keydown',e=>{const dialog=document.querySelector('#modal [role=dialog]');if(!dialog||document.getElementById('work-protection'))return;if(e.key==='Escape'){e.preventDefault();closeModal();return}
  if(e.key==='Tab'){const items=[...dialog.querySelectorAll('button:not([disabled]),input:not([disabled]):not([readonly]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex="0"]')].filter(x=>x.offsetParent!==null);if(!items.length)return;
   if(e.shiftKey&&document.activeElement===items[0]){e.preventDefault();items[items.length-1].focus()}else if(!e.shiftKey&&document.activeElement===items[items.length-1]){e.preventDefault();items[0].focus()}}

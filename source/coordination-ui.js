@@ -76,12 +76,18 @@ function projectPage(){
   '<div class="coord-tabs" role="tablist" aria-label="项目内容">'+COORD_TABS.map(x=>'<button type="button" role="tab" id="project-tab-'+x[0]+'" data-act="project-tab" data-tab="'+x[0]+'" aria-controls="project-panel" aria-selected="'+(tab===x[0])+'" tabindex="'+(tab===x[0]?'0':'-1')+'">'+x[1]+'</button>').join('')+'</div><section id="project-panel" class="coord-tab-panel" role="tabpanel" aria-labelledby="project-tab-'+tab+'" tabindex="0">'+panels[tab]()+'</section></div>';
 }
 PAGES.project=projectPage;PAGES.actions=actionsPage;
-root.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
- if(b.dataset.act==='project'){ui.detailProject=b.dataset.id;ui.projectTab='overview';cur='project';render();window.scrollTo(0,0)}
- else if(b.dataset.act==='project-tab'){ui.projectTab=b.dataset.tab;render();pageEl.querySelector('[data-act="project-tab"][data-tab="'+ui.projectTab+'"]').focus()}
- else if(b.dataset.act==='project-timing'){ui.tProj=b.dataset.id;const p=DB.projects.find(x=>x.id===ui.tProj);ui.batch=evaluationFor(DB,p)?.batchId||p?.activeBatch||'';cur='timing';render();window.scrollTo(0,0)}
-
-});
+UI_ACTIONS.project=b=>{
+ ui.detailProject=b.dataset.id;ui.projectTab='overview';cur='project';render();window.scrollTo(0,0);
+};
+UI_ACTIONS['project-tab']=b=>{
+ ui.projectTab=b.dataset.tab;render();
+ pageEl.querySelector('[data-act="project-tab"][data-tab="'+ui.projectTab+'"]').focus();
+};
+UI_ACTIONS['project-timing']=b=>{
+ ui.tProj=b.dataset.id;
+ const p=DB.projects.find(x=>x.id===ui.tProj);
+ ui.batch=evaluationFor(DB,p)?.batchId||p?.activeBatch||'';cur='timing';render();window.scrollTo(0,0);
+};
 root.addEventListener('keydown',e=>{const tab=e.target.closest('[data-act="project-tab"]');if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const i=COORD_TABS.findIndex(x=>x[0]===tab.dataset.tab),n=e.key==='Home'?0:e.key==='End'?COORD_TABS.length-1:(i+(e.key==='ArrowRight'?1:-1)+COORD_TABS.length)%COORD_TABS.length;ui.projectTab=COORD_TABS[n][0];render();pageEl.querySelector('[data-act="project-tab"][data-tab="'+ui.projectTab+'"]').focus()});
 root.addEventListener('change',e=>{const el=e.target,map={'detail-project':'detailProject','action-project':'actionProject','action-owner':'actionOwner','action-category':'actionCategory','action-status':'actionStatus'};
  if(map[el.dataset.change]){const name=el.dataset.change;ui[map[name]]=el.value;if(name==='detail-project')ui.projectTab='overview';render();pageEl.querySelector('[data-change="'+name+'"]').focus()}

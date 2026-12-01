@@ -232,7 +232,7 @@ function personalSeedIsFictional(){
  const seed=document.getElementById('resume-seed');if(!seed)return false;
  try{const m=JSON.parse(seed.textContent).meta;return m.kind===meta.kind&&m.datasetId===meta.datasetId;}catch(_){return false;}
 }
-root.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
- if(b.dataset.act==='resume-open')resumeContinue(b.dataset.key);else if(b.dataset.act==='resume-return')resumeContinue();
- else if(b.dataset.act==='resume-toggle')resumeToggle();});
+UI_ACTIONS['resume-open']=b=>resumeContinue(b.dataset.key);
+UI_ACTIONS['resume-return']=()=>resumeContinue();
+UI_ACTIONS['resume-toggle']=()=>resumeToggle();
 document.getElementById('modal').addEventListener('input',()=>{resumeFormChanged=true;});
