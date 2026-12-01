@@ -266,25 +266,39 @@ function moveCalendar(step) {
   }else s.day=DateService.add(s.day,step*7);
   s.selected='';s.bucket='day';
 }
-root.addEventListener('click',e=>{
-  const b=e.target.closest('[data-act]');if(!b)return;
-  const {act}=b.dataset;
-  if(act==='cal-back'){NavigationService.back();return;}
-  if(!act.startsWith('cal-'))return;
-  const s=calendarPreferences();
-  if(act==='cal-event'){chooseCalendarEvent(b.dataset.event);return;}
-  if(act==='cal-open'||act==='cal-project'){
-    const row=calendarVisibleRows.find(r=>r.eventId===b.dataset.event);
-    if(row)NavigationService.open(row,act==='cal-project');else toast('事项已失效');
-    return;
+function openCalendarTarget(button,projectOnly) {
+  const row=calendarVisibleRows.find(r=>r.eventId===button.dataset.event);
+  if(row)NavigationService.open(row,projectOnly);else toast('事项已失效');
+}
+Object.assign(UI_ACTIONS,{
+  'cal-back':()=>NavigationService.back(),
+  'cal-event':b=>chooseCalendarEvent(b.dataset.event),
+  'cal-open':b=>openCalendarTarget(b,false),
+  'cal-project':b=>openCalendarTarget(b,true),
+  'cal-day':b=>{
+    selectCalendarDay(b.dataset.day);
+    pageEl.querySelector('[data-agenda-day="'+b.dataset.day+'"]')?.scrollIntoView({block:'nearest'});
+  },
+  'cal-view':b=>{
+    const s=calendarPreferences();
+    s.view=b.dataset.view;s.selected='';s.panelOpen=false;
+    refreshCalendar('[data-act="cal-view"][data-view="'+s.view+'"]');
+  },
+  'cal-prev':()=>{moveCalendar(-1);refreshCalendar('[data-act="cal-prev"]');},
+  'cal-next':()=>{moveCalendar(1);refreshCalendar('[data-act="cal-next"]');},
+  'cal-today':()=>{
+    const s=calendarPreferences();
+    s.day=DateService.businessDay();s.selected='';s.bucket='day';
+    refreshCalendar('[data-act="cal-today"]');
+  },
+  'cal-close':()=>{
+    const s=calendarPreferences();
+    s.panelOpen=false;s.selected='';s.bucket='day';refreshCalendar('[data-cal-day]');
+  },
+  'cal-bucket':b=>{
+    const s=calendarPreferences();
+    s.bucket=b.dataset.bucket;s.selected='';s.panelOpen=true;refreshCalendar('[data-act="cal-close"]');
   }
-  if(act==='cal-day'){selectCalendarDay(b.dataset.day);pageEl.querySelector('[data-agenda-day="'+b.dataset.day+'"]')?.scrollIntoView({block:'nearest'});return;}
-  if(act==='cal-view'){s.view=b.dataset.view;s.selected='';s.panelOpen=false;}
-  if(act==='cal-prev'||act==='cal-next')moveCalendar(act==='cal-prev'?-1:1);
-  if(act==='cal-today'){s.day=DateService.businessDay();s.selected='';s.bucket='day';}
-  if(act==='cal-close'){s.panelOpen=false;s.selected='';s.bucket='day';refreshCalendar('[data-cal-day]');return;}
-  if(act==='cal-bucket'){s.bucket=b.dataset.bucket;s.selected='';s.panelOpen=true;}
-  refreshCalendar(act==='cal-bucket'?'[data-act="cal-close"]':'[data-act="'+act+'"]'+(act==='cal-view'?'[data-view="'+s.view+'"]':''));
 });
 root.addEventListener('change',e=>{
   const el=e.target,s=ui.calendar;
