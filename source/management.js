@@ -102,27 +102,25 @@ function switchRelease(id) {
   const staged=clone(DB);staged.apps.find(a=>a.id===r.appId).currentReleaseId=id;
   runBusinessUI(staged,'当前使用发布已登记');
 }
-root.addEventListener('click',event=>{
-  const button=event.target.closest('[data-act]');if(!button)return;
-  const {act,id}=button.dataset;
-  if(act==='use-evaluation')switchEvaluation(id);
-  else if(act==='use-release')switchRelease(id);
-  else if(act==='new-metric')openForm('evaluationMetrics',null,'',{defaults:{evaluationId:id}});
-  else if(act==='new-release'){
-    const app=DB.apps.find(a=>a.id===id);
+Object.assign(UI_ACTIONS,{
+  'use-evaluation':b=>switchEvaluation(b.dataset.id),
+  'use-release':b=>switchRelease(b.dataset.id),
+  'new-metric':b=>openForm('evaluationMetrics',null,'',{defaults:{evaluationId:b.dataset.id}}),
+  'new-release':b=>{
+    const app=DB.apps.find(a=>a.id===b.dataset.id);
     if(app)openForm('releases',null,app.projectId,{defaults:{appId:app.id,version:app.version||''}});
-  }else if(act==='backup-full')exportFullBackup();
-  else if(act==='restore-full')document.getElementById('backup-input').click();
-  else if(act==='import-usage')document.getElementById('usage-input').click();
+  },
+  'backup-full':()=>exportFullBackup(),
+  'restore-full':()=>document.getElementById('backup-input').click(),
+  'import-usage':()=>document.getElementById('usage-input').click()
 });
-document.getElementById('modal').addEventListener('click',event=>{
-  const b=event.target.closest('[data-act="append-history"]');if(!b)return;
+UI_ACTIONS.modal['append-history']=b=>{
   const {t,id}=b.dataset,row=DB[t].find(r=>r.id===id);
   if(!row)return;
   const defaults=Object.fromEntries(['projectId','version','scope','checkpointId','evaluationId','releaseId','item','check'].filter(k=>row[k]!==undefined).map(k=>[k,row[k]]));
   defaults.supersedesId=id;
   closeModal();openForm(t,null,row.projectId,{defaults});
-});
+};
 root.addEventListener('change',event=>{
   const el=event.target;
   if(el.dataset.change==='view-evaluation'){

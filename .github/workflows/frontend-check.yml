@@ -1,0 +1,150 @@
+name: frontend-check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+defaults:
+  run:
+    # "shell: bash" = bash -eo pipefail, so a failing command piped into tee fails the step.
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HTML: AI推进管理工作台_v1.3.1_20261113.html
+      CHROME_PATH: /usr/bin/google-chrome
+      LOGS: ${{ github.workspace }}/logs
+    steps:
+      - name: Prepare log folder
+        run: mkdir -p "$LOGS"
+
+      - name: Checkout branch under test
+        uses: actions/checkout@v5
+        with:
+          path: pr
+
+      - name: Checkout baseline (main)
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          path: base
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - name: 0 Removed-symbol reference scan
+        working-directory: pr
+        run: |
+          {
+            echo "Direct calls to removed overview() (comment lines ignored):"
+            hits=$(grep -nE '(^|[^A-Za-z0-9_.$])overview\(' source/*.js | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+            if [ -n "$hits" ]; then echo "$hits"; echo "FOUND"; exit 1; else echo "none"; fi
+            echo "PAGES.overview assignment:"
+            grep -n 'PAGES.overview=' source/*.js
+          } 2>&1 | tee "$LOGS/0-ref-scan.log"
+
+      - name: 1 Build baseline
+        working-directory: base
+        run: node source/build.mjs 2>&1 | tee "$LOGS/1-build-base.log"
+
+      - name: 2 Build branch
+        working-directory: pr
+        run: |
+          cp "$HTML" /tmp/committed.html
+          node source/build.mjs 2>&1 | tee "$LOGS/2-build-pr.log"
+          if cmp -s /tmp/committed.html "$HTML"; then
+            echo "Committed HTML matches rebuild." | tee -a "$LOGS/2-build-pr.log"
+          else
+            echo "::warning::Committed HTML differs from a fresh build of this branch."
+            echo "WARNING: committed HTML differs from rebuild" | tee -a "$LOGS/2-build-pr.log"
+          fi
+
+      - name: 3 Install test dependencies
+        working-directory: pr/tests
+        run: npm ci 2>&1 | tee "$LOGS/3-npm-ci.log"
+
+      - name: 4 Golden snapshot - baseline
+        run: timeout 300 node pr/tests/golden-snapshot.cjs "base/$HTML" out/base.json 2>&1 | tee "$LOGS/4-snapshot-base.log"
+
+      - name: 5 Golden snapshot - branch
+        run: timeout 300 node pr/tests/golden-snapshot.cjs "pr/$HTML" out/pr.json 2>&1 | tee "$LOGS/5-snapshot-pr.log"
+
+      - name: 6 Compare business results
+        run: node pr/tests/compare-golden.cjs out/base.json out/pr.json 2>&1 | tee "$LOGS/6-compare.log"
+
+      - name: 7 Existing calendar test
+        working-directory: pr
+        run: timeout 300 xvfb-run -a node tests/v131-calendar.cjs 2>&1 | tee "$LOGS/7-calendar.log"
+
+      - name: 8 Click trace - baseline
+        run: timeout 400 node pr/tests/action-trace.cjs "base/$HTML" out/click-base.json 2>&1 | tee "$LOGS/8-click-base.log"
+
+      - name: 9 Click trace - branch
+        run: timeout 400 node pr/tests/action-trace.cjs "pr/$HTML" out/click-pr.json 2>&1 | tee "$LOGS/9-click-pr.log"
+
+      - name: 10 Compare click behaviour
+        run: node pr/tests/compare-golden.cjs out/click-base.json out/click-pr.json 2>&1 | tee "$LOGS/10-click-compare.log"
+
+      - name: 11 Stateful scenarios - parity and repeatability
+        run: |
+          {
+            for target in base pr pr-repeat; do
+              checkout=${target%-repeat}
+              timeout 240 node pr/tests/scenario-trace.cjs "$checkout/$HTML" "out/scenario-$target.json"
+            done
+            sha256sum out/scenario-{base,pr,pr-repeat}.json
+            cmp out/scenario-base.json out/scenario-pr.json
+            cmp out/scenario-pr.json out/scenario-pr-repeat.json
+            echo "Scenario traces byte-identical: main = branch = branch repeat."
+          } 2>&1 | tee "$LOGS/11-scenarios.log"
+
+      - name: 12 Downloaded backup and registered draft - baseline vs branch
+        run: |
+          {
+            for target in base pr; do
+              timeout 120 node pr/tests/backup-registration.cjs "$target/$HTML" "out/backup-registration/$target"
+            done
+            sha256sum out/backup-registration/{base,pr}/comparison.json
+            cmp out/backup-registration/{base,pr}/comparison.json
+            echo "Downloaded payload and opened records identical after normalizing generated IDs and local duration."
+          } 2>&1 | tee "$LOGS/12-backup-registration.log"
+
+      - name: Post result to PR
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### frontend-check #${{ github.run_number }}: ${STATUS}"
+            echo "commit ${{ github.event.pull_request.head.sha }}"
+            for f in $(ls "$LOGS"/*.log 2>/dev/null | sort -V); do
+              echo "<details><summary>$(basename "$f")</summary>"
+              echo
+              echo '```'
+              tail -n 60 "$f" | cut -c1-600
+              echo '```'
+              echo "</details>"
+            done
+          } > comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file comment.md
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: frontend-check-${{ github.run_number }}
+          path: |
+            pr/${{ env.HTML }}
+            out/
+            logs/
+            pr/evidence/
+          if-no-files-found: ignore

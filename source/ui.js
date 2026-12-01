@@ -123,44 +123,6 @@ function openForm(t,row,pid,options={}){
   try{BusinessCommands.execute(staged,context)}catch(e){document.getElementById('form-error').textContent=e.message;return}if(t==='batches'&&isNew){ui.tProj=o.projectId;ui.batch=o.id}closeModal(true);render();toast(quick&&isNew?'已记入需求池，可后续补充；当前修改尚未确认写入原文件':t==='batches'&&isNew?'已新增并切换到该批次；当前修改尚未确认写入原文件':'记录已更新；当前修改尚未确认写入原文件');
  });
 }
-function overview(){
- const active=DB.projects.filter(p=>p.archived!=='是'),todayDate=today(),alerts=[];
- const activeRecord=r=>!r.projectId||active.some(p=>p.id===r.projectId);
- for(const p of active){const g=gate(DB,p.id,'',setting('报告截至日'));
-  if(g.result==='可提交评审'&&!validDecision(DB,p,g.calc.batch))alerts.push({name:'待决策',text:p.name+'：可提交评审',nav:'judge'});
-  else if(g.result!=='可提交评审')alerts.push({name:'阻断 / 待确认',text:p.name+'：'+g.reasons.join('；'),nav:'judge'});
-  if(!p.businessOwner)alerts.push({name:'无人负责',text:p.name+'：业务负责人待补',t:'projects',id:p.id});
-  if(p.nextDue&&p.nextDue<todayDate)alerts.push({name:'逾期',text:p.name+'：下一动作 '+p.nextDue,t:'projects',id:p.id});
- }
- for(const q of DB.pending.filter(q=>activeRecord(q)&&!pendingClosed(q))){
-  if(!q.owner)alerts.push({name:'无人负责',text:q.item,t:'pending',id:q.id});
-  if(q.due&&q.due<todayDate)alerts.push({name:'逾期',text:q.item+'（'+q.due+'）',t:'pending',id:q.id});
- }
- for(const q of DB.pending.filter(q=>activeRecord(q)&&q.status==='已确认'&&!pendingClosed(q)))alerts.push({name:'历史关闭待核验',text:q.item+'：主责任人、关闭日期或结论待补',t:'pending',id:q.id});
- for(const m of DB.milestones.filter(m=>activeRecord(m)&&!m.actualEnd)){
-  if(!m.owner)alerts.push({name:'无人负责',text:projName(m.projectId)+'：里程碑 '+m.name,t:'milestones',id:m.id});
-  if(m.planEnd&&m.planEnd<todayDate)alerts.push({name:'逾期',text:projName(m.projectId)+'：里程碑 '+m.name+'（'+m.planEnd+'）',t:'milestones',id:m.id});
- }
- for(const a of DB.acceptance.filter(a=>activeRecord(a)&&a.status==='通过'&&(!a.confirmer||!goodEvidence(a.evidence)||!a.date||!a.version)))alerts.push({name:'待补证据',text:projName(a.projectId)+'：'+a.check,t:'acceptance',id:a.id});
- for(const a of DB.acceptance.filter(a=>activeRecord(a)&&a.status==='不适用'&&blank(a.naReason)))alerts.push({name:'待补证据',text:projName(a.projectId)+'：'+a.check+' 的不适用理由待补',t:'acceptance',id:a.id});
- for(const a of DB.apps.filter(a=>activeRecord(a)&&a.reviewDate&&a.reviewDate<=todayDate))alerts.push({name:'复审到期',text:a.name+'（'+a.reviewDate+'）',t:'apps',id:a.id});
- const groups=['待决策','阻断 / 待确认','逾期','无人负责','待补证据','复审到期','历史关闭待核验'];
- return head('总览','管理提醒基准日 '+todayDate+'。系统建议最高为“可提交评审”；决定、确认与身份均为人工登记。')+
-  '<div class="card"><h3>优先处理</h3>'+groups.map(name=>{const list=alerts.filter(x=>x.name===name);
-   return '<details class="alert-group"'+(name==='阻断 / 待确认'&&list.length?' open':'')+'><summary>'+esc(name)+'：'+list.length+' 项</summary><div class="list">'+
-   (list.map(x=>'<div class="it"><span style="flex:1">'+esc(x.text)+'</span>'+
-   (x.t?actionButton('处理','edit','data-t="'+x.t+'" data-id="'+esc(x.id)+'"','sm'):actionButton('查看','navigate','data-to="'+x.nav+'"','sm'))+'</div>').join('')||'<div class="muted">暂无</div>')+'</div></details>'}).join('')+'</div>'+
-  '<div class="grid g3" style="margin-top:14px">'+active.map(p=>{const g=gate(DB,p.id),c=g.calc;
-   return '<div class="card"><h3>'+esc(p.name)+' '+badge(p.stage)+'</h3><div class="row"><span class="k">系统建议</span><span>'+badge(g.result)+'</span></div><div class="row"><span class="k">当前人工决定</span><span>'+badge(g.decision.label)+'</span></div>'+
-    '<div class="row"><span class="k">负责人</span><span>'+esc(p.businessOwner||'待补充')+'</span></div><div class="row"><span class="k">下一动作</span><span>'+esc(p.nextAction||'待补充')+' / '+esc(p.nextDue||'待补充')+'</span></div>'+
-    '<div class="row"><span class="k">有效样本 基线 / 试用'+(c.provisional?'（暂估）':'')+'</span><span>'+c.nB+' / '+c.nR+'</span></div><div class="row"><span class="k">效率缩短率'+(c.provisional?'（暂估）':'')+'</span><span>'+pct(c.short)+'</span></div>'+
-    '<div class="flag">'+esc(g.reasons.join('；')||'具备提交评审条件，决定由人工登记')+'</div>'+actionButton('项目详情','project','data-id="'+esc(p.id)+'"','sm')+' '+actionButton('编辑项目','edit','data-t="projects" data-id="'+esc(p.id)+'"','sm')+
-    '<details><summary>项目详情：质量、证据和决定</summary><div class="row"><span class="k">试用质量</span><span>已评价 '+c.T.qualityN+'/'+c.T.total+'；差错率 '+pct(c.eR)+'</span></div>'+
-    '<div class="row"><span class="k">技术 / 收益负责人</span><span>'+esc(p.techOwner||'待补充')+' / '+esc(p.benefitOwner||'待补充')+'</span></div>'+
-    '<b>验收与证据</b><div class="list">'+(DB.acceptance.filter(a=>a.projectId===p.id).map(a=>'<div class="it"><span style="flex:1">'+esc(a.item+'：'+a.check+'｜'+a.status+'｜证据：'+(a.evidence||'待补')+'｜确认人：'+(a.confirmer||'待补'))+'</span>'+actionButton('处理','edit','data-t="acceptance" data-id="'+esc(a.id)+'"','sm')+'</div>').join('')||'<div class="muted">尚未登记</div>')+'</div>'+
-    '<b>人工决定</b><div class="list">'+(DB.reviews.filter(r=>r.projectId===p.id).map(r=>'<div class="it"><span style="flex:1">'+esc((r.decision||'历史记录')+'｜'+(r.decider||'决定人待补')+'｜'+(r.date||'日期待补')+'｜版本 '+(r.version||'待补')+'｜依据 '+(r.evidence||'待补'))+'</span>'+actionButton('查看','edit','data-t="reviews" data-id="'+esc(r.id)+'"','sm')+'</div>').join('')||'<div class="muted">尚未关联人工决定</div>')+'</div>'+
-    '<details><summary>计算明细</summary><div class="trace">'+esc(c.trace)+'</div></details></details></div>'}).join('')+'</div>';
-}
 function gantt(){
  const rows=DB.milestones.filter(m=>validDate(normDate(m.planStart))&&validDate(normDate(m.planEnd)));
  if(!rows.length)return '<div class="card empty">登记计划开始和完成日期后显示进度条。</div>';
@@ -239,7 +201,8 @@ function settingsPage(){
   '<details class="card settings-section"><summary>旧版手动草稿（兼容入口）</summary><label><input type="checkbox" data-change="draft"'+(draftEnabled?' checked':'')+'> 启用本机浏览器草稿（仅此浏览器；可能因隐私模式或配额失败）</label><p>'+esc(draftMessage)+'</p>'+
   '<div class="list">'+(drafts().map(d=>'<div class="it"><span style="flex:1">'+esc(d.kind+'｜'+d.id+'｜修订 '+d.revision+'｜'+d.at)+'</span>'+actionButton('恢复','restore','data-key="'+esc(d.key)+'"','sm')+actionButton('清除','clear-draft','data-key="'+esc(d.key)+'"','sm')+'</div>').join('')||'<div class="empty">没有本机草稿</div>')+'</div></details>';
 }
-const PAGES={analysis:analysisPage,overview,progress,timing,judge,effect,review,requirements:()=>simplePage('requirements','登记业务需求及关联项目。'),apps:()=>simplePage('apps','记录运行负责人、范围、版本、复审日和回退说明。'),costs:()=>simplePage('costs','金额按币种、期间和状态分组；用量按单位和计费维度分组。'),settings:settingsPage};
+// overview 由 overview-ui.js 设置为 workspaceOverview（旧版 overview() 已删除）。
+const PAGES={analysis:analysisPage,overview:null,progress,timing,judge,effect,review,requirements:()=>simplePage('requirements','登记业务需求及关联项目。'),apps:()=>simplePage('apps','记录运行负责人、范围、版本、复审日和回退说明。'),costs:()=>simplePage('costs','金额按币种、期间和状态分组；用量按单位和计费维度分组。'),settings:settingsPage};
 function render(){const focus=uiFocusKey();calendarDestroy();renderTop();const warning=meta.kind==='示例数据'?'所有数据仅供演示，不能写回正式文件。重开返回上次工作。':meta.kind==='来源待确认'?'来源待确认，仅可下载副本，不能写回原文件。':'';
  pageEl.innerHTML='<div class="page" data-view="'+esc(cur)+'">'+(resumeState.notice?'<div class="banner" role="status">'+esc(resumeState.notice)+'</div>':'')+(warning?'<div class="banner">数据性质：'+esc(meta.kind)+'。'+warning+(meta.kind==='示例数据'&&resumeState.active?actionButton('返回上次工作','resume-return'):'')+'</div>':'')+(ui.calendarReturn&&cur==='project'?'<div class="tools">'+actionButton('返回推进日历','cal-back')+'</div>':'')+(PAGES[cur]||PAGES.overview)()+'<p class="data-notice">责任、业务确认与决定均为人工登记；系统未验证身份或电子签署。</p></div>';mountCalendar();restoreUiFocus(focus)}
 
@@ -310,23 +273,46 @@ function deleteRecord(t,id){
  if(!confirm('确定删除 '+SCHEMA[t].title+' '+id+'？此操作会修改当前数据。'))return;
  const staged=clone(DB);staged[t]=staged[t].filter(x=>x.id!==id);runBusinessUI(staged,'记录已删除');
 }
+// 操作登记表：data-act → 处理函数（参数为被点击的按钮）。
+// 工作区与弹窗分别分发；弹窗操作登记在 modal 子表。
+const UI_ACTIONS={
+ modal:{close:()=>closeModal(),errors:()=>exportIssues()},
+ theme:()=>setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'),
+ navigate:b=>{cur=b.dataset.to;render();window.scrollTo(0,0)},
+ open:()=>doOpen(),
+ save:()=>doSave(),
+ export:()=>exportData(),
+ report:()=>exportReport(),
+ sample:()=>loadSample(),
+ blank:()=>newBlank(),
+ paste:()=>openPaste(),
+ add:b=>openForm(b.dataset.t,null,b.dataset.pid||''),
+ 'quick-requirement':b=>openForm('requirements',null,b.dataset.pid||'',{quick:true}),
+ 'quick-edit':b=>{const t=b.dataset.t,r=DB[t]&&DB[t].find(x=>x.id===b.dataset.id);if(r)openForm(t,r,r.projectId||'',{quick:true})},
+ edit:b=>{const t=b.dataset.t,r=DB[t].find(x=>x.id===b.dataset.id);if(r)openForm(t,r,r.projectId||'')},
+ params:b=>editRules(b.dataset.id),
+ archive:b=>{const p=DB.projects.find(x=>x.id===b.dataset.id);if(p){const staged=clone(DB),row=staged.projects.find(x=>x.id===p.id);row.archived=p.archived==='是'?'否':'是';runBusinessUI(staged,'项目已'+(row.archived==='是'?'归档':'恢复')+'；关联记录保留')}},
+ delete:b=>deleteRecord(b.dataset.t,b.dataset.id),
+ freeze:b=>freezeSnapshot(b.dataset.id),
+ 'view-snapshot':b=>showSnapshot(b.dataset.id),
+ 'export-snapshot':b=>exportSnapshot(b.dataset.id),
+ restore:b=>restoreDraft(b.dataset.key),
+ 'clear-draft':b=>clearDraft(b.dataset.key)
+};
+function dispatchUIAction(actions,event){
+ const button=event.target.closest('[data-act]');
+ if(!button||!Object.hasOwn(actions,button.dataset.act))return;
+ const handler=actions[button.dataset.act];
+ if(typeof handler==='function')handler(button);
+}
 root.addEventListener('click',e=>{
  const nav=e.target.closest('[data-nav]');if(nav){e.preventDefault();cur=nav.dataset.nav;render();window.scrollTo(0,0);return}
- const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,t=b.dataset.t,id=b.dataset.id;
- if(act==='theme')setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
- else if(act==='navigate'){cur=b.dataset.to;render();window.scrollTo(0,0)}
- else if(act==='open')doOpen();else if(act==='save')doSave();else if(act==='export')exportData();else if(act==='report')exportReport();
- else if(act==='sample')loadSample();else if(act==='blank')newBlank();else if(act==='paste')openPaste();
- else if(act==='add')openForm(t,null,b.dataset.pid||'');
- else if(act==='quick-requirement')openForm('requirements',null,b.dataset.pid||'',{quick:true});
- else if(act==='quick-edit'){const r=DB[t]&&DB[t].find(x=>x.id===id);if(r)openForm(t,r,r.projectId||'',{quick:true})}
- else if(act==='edit'){const r=DB[t].find(x=>x.id===id);if(r)openForm(t,r,r.projectId||'')}
- else if(act==='params')editRules(id);
- else if(act==='archive'){const p=DB.projects.find(x=>x.id===id);if(p){const staged=clone(DB),row=staged.projects.find(x=>x.id===p.id);row.archived=p.archived==='是'?'否':'是';runBusinessUI(staged,'项目已'+(row.archived==='是'?'归档':'恢复')+'；关联记录保留')}}
- else if(act==='delete')deleteRecord(t,id);else if(act==='freeze')freezeSnapshot(id);else if(act==='view-snapshot')showSnapshot(id);else if(act==='export-snapshot')exportSnapshot(id);
- else if(act==='restore')restoreDraft(b.dataset.key);else if(act==='clear-draft')clearDraft(b.dataset.key);
+ dispatchUIAction(UI_ACTIONS,e);
 });
-document.getElementById('modal').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&b.dataset.act==='close'||e.target.classList.contains('modal'))closeModal();else if(b&&b.dataset.act==='errors')exportIssues()});
+document.getElementById('modal').addEventListener('click',e=>{
+ if(e.target.classList.contains('modal'))closeModal();
+ else dispatchUIAction(UI_ACTIONS.modal,e);
+});
 document.addEventListener('keydown',e=>{const dialog=document.querySelector('#modal [role=dialog]');if(!dialog||document.getElementById('work-protection'))return;if(e.key==='Escape'){e.preventDefault();closeModal();return}
  if(e.key==='Tab'){const items=[...dialog.querySelectorAll('button:not([disabled]),input:not([disabled]):not([readonly]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex="0"]')].filter(x=>x.offsetParent!==null);if(!items.length)return;
   if(e.shiftKey&&document.activeElement===items[0]){e.preventDefault();items[items.length-1].focus()}else if(!e.shiftKey&&document.activeElement===items[items.length-1]){e.preventDefault();items[0].focus()}}

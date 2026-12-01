@@ -235,45 +235,58 @@ root.addEventListener('change',event=>{
   if (field==='scopeKind') s.scopeId='';
   analysisRender('#analysis-'+field);
 });
-root.addEventListener('click',event=>{
-  const button=event.target.closest('[data-act^="analysis-"]');
-  if (!button||cur!=='analysis') return;
-  const {act,id}=button.dataset,s=analysisUI();
-  if (handleAnalysisDraftAction(act,id)) return;
-  if (act==='analysis-start') {startAnalysis();return;}
-  if (act==='analysis-cancel') {if(analysisActive?.session===session)analysisActive.controller.abort();return;}
-  if (act==='analysis-provider') {
+function currentAnalysisReport(id) {
+  return analysisReports(meta).find(r=>r.id===id);
+}
+// 分析操作只在当前分析页响应，包括草稿的生成与审核。
+for (const [act,handle] of Object.entries({
+  'analysis-start':startAnalysis,
+  'analysis-cancel':()=>{
+    if (analysisActive?.session===session) analysisActive.controller.abort();
+  },
+  'analysis-provider':(_,s)=>{
     analysisConfig=analysisConfig.enabled?ANALYSIS_DEFAULT_CONFIG:ANALYSIS_MOCK_CONFIG;
     if (!analysisConfig.enabled) analysisActive?.controller.abort();
-    s.status='';s.error='';
-  } else if (act==='analysis-type') {
+    s.status='';s.error='';analysisRender();
+  },
+  'analysis-type':(id,s)=>{
     const t=analysisTemplate(id);
     s.type=t.id;s.question='';s.status='';s.error='';
     if (!t.scopes.includes(s.scopeKind)) {s.scopeKind='';s.scopeId='';}
-  } else if (act==='analysis-question') {
+    analysisRender();
+  },
+  'analysis-question':(id,s)=>{
     s.question=analysisTemplate(s.type).questions[Number(id)]||'';
-    analysisRender('#analysis-question');return;
-  } else if (act==='analysis-tab') {
-    s.tab=id;s.status='';s.error='';
-  } else if (act==='analysis-evidence') {
-    const report=analysisReports(meta).find(r=>r.id===s.reportId);
+    analysisRender('#analysis-question');
+  },
+  'analysis-tab':(id,s)=>{
+    s.tab=id;s.status='';s.error='';analysisRender();window.scrollTo(0,0);
+  },
+  'analysis-evidence':(id,s)=>{
+    const report=currentAnalysisReport(s.reportId);
     if (report?.status==='成功') openAnalysisEvidence(report,id);
-    return;
-  } else {
-    const report=analysisReports(meta).find(r=>r.id===id);
+  },
+  'analysis-report':(id,s)=>{
+    if (!currentAnalysisReport(id)) return;
+    s.reportId=id;s.compareId='';s.tab='report';analysisRender();window.scrollTo(0,0);
+  },
+  'analysis-download':id=>{
+    const report=currentAnalysisReport(id);
+    if (report) openAnalysisExport(report);
+  },
+  'analysis-rerun':(id,s)=>{
+    const report=currentAnalysisReport(id);
     if (!report) return;
-    if (act==='analysis-report') {
-      s.reportId=id;s.compareId='';s.tab='report';
-    } else if (act==='analysis-download') {
-      openAnalysisExport(report);return;
-    } else if (act==='analysis-rerun') {
-      s.type=report.template.id;s.scopeKind=report.scope.kind;s.scopeId=report.scope.id;s.history=report.dates.history;
-      s.horizon=report.dates.horizon||7;s.question=report.question;s.tab='new';s.status='';s.error='';
-      analysisRender();
-      if (analysisConfig.enabled) startAnalysis();else analysisRender('[data-act="analysis-provider"]');
-      return;
-    } else return;
-  }
-  analysisRender();
-  if (act==='analysis-tab'||act==='analysis-report') window.scrollTo(0,0);
-});
+    s.type=report.template.id;s.scopeKind=report.scope.kind;s.scopeId=report.scope.id;s.history=report.dates.history;
+    s.horizon=report.dates.horizon||7;s.question=report.question;s.tab='new';s.status='';s.error='';
+    analysisRender();
+    if (analysisConfig.enabled) startAnalysis();else analysisRender('[data-act="analysis-provider"]');
+  },
+  'analysis-make-draft':createRecommendationDraft,
+  'analysis-review-draft':reviewAnalysisDraft,
+  'analysis-registered':openRegisteredAnalysisDraft
+})) {
+  UI_ACTIONS[act]=button=>{
+    if (cur==='analysis') handle(button.dataset.id,analysisUI());
+  };
+}

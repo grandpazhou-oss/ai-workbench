@@ -46,12 +46,14 @@ function closeFilePanels(){
  for(const id of ['file-menu','fileinfo'])document.getElementById(id).open=false;
  if(!mobileNavigation.matches&&root.classList.contains('nav-collapsed'))document.getElementById('ledger-nav').open=false;
 }
+// 外框导航操作登记到 ui.js 的 UI_ACTIONS（处理内容与原监听一致）。
+UI_ACTIONS['sidebar-toggle']=()=>setSidebarCollapsed(!root.classList.contains('nav-collapsed'));
+UI_ACTIONS['nav-toggle']=()=>setNavigationOpen(!root.classList.contains('nav-open'));
+UI_ACTIONS['nav-close']=()=>setNavigationOpen(false);
+// 点击后的通用收尾，不属于操作分发：导航后关闭移动菜单和文件面板；文件菜单内的操作完成后收起菜单。
 root.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]'),n=e.target.closest('[data-nav]');
- if(b&&b.dataset.act==='sidebar-toggle')setSidebarCollapsed(!root.classList.contains('nav-collapsed'));
- else if(b&&b.dataset.act==='nav-toggle')setNavigationOpen(!root.classList.contains('nav-open'));
- else if(b&&b.dataset.act==='nav-close')setNavigationOpen(false);
- else if(n||b&&['navigate','project','project-timing'].includes(b.dataset.act))queueMicrotask(()=>{
+ if(n||b&&['navigate','project','project-timing'].includes(b.dataset.act))queueMicrotask(()=>{
   hideNavigationTooltip();if(root.classList.contains('nav-open')){setNavigationOpen(false,false);pageEl.focus({preventScroll:true})}
   closeFilePanels();if(n&&n.offsetParent===null)document.getElementById('ledger-nav').querySelector('summary').focus({preventScroll:true});
  });
