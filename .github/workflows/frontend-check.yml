@@ -106,6 +106,17 @@ jobs:
             echo "Scenario traces byte-identical: main = branch = branch repeat."
           } 2>&1 | tee "$LOGS/11-scenarios.log"
 
+      - name: 12 Downloaded backup and registered draft - baseline vs branch
+        run: |
+          {
+            for target in base pr; do
+              timeout 120 node pr/tests/backup-registration.cjs "$target/$HTML" "out/backup-registration/$target"
+            done
+            sha256sum out/backup-registration/{base,pr}/comparison.json
+            cmp out/backup-registration/{base,pr}/comparison.json
+            echo "Downloaded payload and opened records identical after normalizing generated IDs and local duration."
+          } 2>&1 | tee "$LOGS/12-backup-registration.log"
+
       - name: Post result to PR
         if: always() && github.event_name == 'pull_request'
         env:
