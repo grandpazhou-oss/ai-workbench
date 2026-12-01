@@ -94,14 +94,13 @@ function workspaceOverview(){
   '<details class="overview-context"><summary>提醒与人工登记说明</summary><p>本页按管理提醒基准日显示期限提醒，报告截至日不用于判断逾期。系统建议最高为“可提交评审”；确认、决定、身份及权限均由人工登记或核验。</p><p>只合并同一原记录的提醒，不合并不同事项。各分类分别计数，数量不能相加为独立任务总数。折叠说明不代表事项已关闭；归档项目默认不进入本页，历史关闭待核验提醒保留。</p><p>仅需求、选择、开发测试阶段且未登记正式评审或决定时，规则和数据准备不足可单列为后续评审待准备。需整改/复核、试用及后续阶段、已登记评审或决定仍在当前处理区；原阶段门与全部原因保持可查。</p></details></div>';
 }
 PAGES.overview=workspaceOverview;
-root.addEventListener('click',e=>{
- const b=e.target.closest('[data-act]');if(!b)return;
- if(b.dataset.act==='overview-filter'){
-  const value=b.dataset.alertCategory||'';ui.overviewCategory=value;ui.overviewExpanded=false;render();
-  const next=[...pageEl.querySelectorAll('[data-act="overview-filter"]')].find(x=>x.dataset.alertCategory===value);if(next)next.focus();
- }else if(b.dataset.act==='overview-expand'){
-  ui.overviewExpanded=!ui.overviewExpanded;render();const next=pageEl.querySelector('[data-act="overview-expand"]');if(next)next.focus();
- }
-});
+// 总览页操作登记到 ui.js 的 UI_ACTIONS（处理内容与原独立监听一致）。
+UI_ACTIONS['overview-filter']=b=>{
+ const value=b.dataset.alertCategory||'';ui.overviewCategory=value;ui.overviewExpanded=false;render();
+ const next=[...pageEl.querySelectorAll('[data-act="overview-filter"]')].find(x=>x.dataset.alertCategory===value);if(next)next.focus();
+};
+UI_ACTIONS['overview-expand']=()=>{
+ ui.overviewExpanded=!ui.overviewExpanded;render();const next=pageEl.querySelector('[data-act="overview-expand"]');if(next)next.focus();
+};
 
 root.addEventListener('toggle',e=>{if(e.target.matches('[data-overview-section="preparation"]'))ui.overviewPreparationOpen=e.target.open},true);
