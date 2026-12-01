@@ -1,0 +1,80 @@
+name: frontend-check
+
+on:
+  pull_request:
+  push:
+    branches: ['refactor/**', 'feat/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HTML: AI推进管理工作台_v1.3.1_20261113.html
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - name: Checkout branch under test
+        uses: actions/checkout@v4
+        with:
+          path: pr
+
+      - name: Checkout baseline (main)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          path: base
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Build baseline
+        working-directory: base
+        run: node source/build.mjs
+
+      - name: Build branch
+        working-directory: pr
+        run: |
+          cp "$HTML" /tmp/committed.html
+          node source/build.mjs
+
+      - name: Committed HTML vs rebuilt (warning only until step 6)
+        working-directory: pr
+        run: |
+          if cmp -s /tmp/committed.html "$HTML"; then
+            echo "Committed HTML matches rebuild."
+          else
+            echo "::warning::Committed HTML differs from a fresh build of this branch."
+          fi
+
+      - name: Install test dependencies
+        working-directory: pr/tests
+        run: npm ci
+
+      - name: Golden snapshot - baseline
+        run: node pr/tests/golden-snapshot.cjs "base/$HTML" out/base.json
+
+      - name: Golden snapshot - branch
+        run: node pr/tests/golden-snapshot.cjs "pr/$HTML" out/pr.json
+
+      - name: Compare business results
+        run: node pr/tests/compare-golden.cjs out/base.json out/pr.json
+
+      - name: Existing calendar test
+        working-directory: pr
+        run: xvfb-run -a node tests/v131-calendar.cjs
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-check-${{ github.run_number }}
+          path: |
+            pr/${{ env.HTML }}
+            out/
+            pr/evidence/
+          if-no-files-found: ignore
