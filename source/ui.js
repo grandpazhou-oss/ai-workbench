@@ -273,21 +273,36 @@ function deleteRecord(t,id){
  if(!confirm('确定删除 '+SCHEMA[t].title+' '+id+'？此操作会修改当前数据。'))return;
  const staged=clone(DB);staged[t]=staged[t].filter(x=>x.id!==id);runBusinessUI(staged,'记录已删除');
 }
+// 操作登记表：data-act → 处理函数（参数为被点击的按钮）。
+// 未登记的操作在此忽略，由其他模块各自的监听处理。
+const UI_ACTIONS={
+ theme:()=>setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'),
+ navigate:b=>{cur=b.dataset.to;render();window.scrollTo(0,0)},
+ open:()=>doOpen(),
+ save:()=>doSave(),
+ export:()=>exportData(),
+ report:()=>exportReport(),
+ sample:()=>loadSample(),
+ blank:()=>newBlank(),
+ paste:()=>openPaste(),
+ add:b=>openForm(b.dataset.t,null,b.dataset.pid||''),
+ 'quick-requirement':b=>openForm('requirements',null,b.dataset.pid||'',{quick:true}),
+ 'quick-edit':b=>{const t=b.dataset.t,r=DB[t]&&DB[t].find(x=>x.id===b.dataset.id);if(r)openForm(t,r,r.projectId||'',{quick:true})},
+ edit:b=>{const t=b.dataset.t,r=DB[t].find(x=>x.id===b.dataset.id);if(r)openForm(t,r,r.projectId||'')},
+ params:b=>editRules(b.dataset.id),
+ archive:b=>{const p=DB.projects.find(x=>x.id===b.dataset.id);if(p){const staged=clone(DB),row=staged.projects.find(x=>x.id===p.id);row.archived=p.archived==='是'?'否':'是';runBusinessUI(staged,'项目已'+(row.archived==='是'?'归档':'恢复')+'；关联记录保留')}},
+ delete:b=>deleteRecord(b.dataset.t,b.dataset.id),
+ freeze:b=>freezeSnapshot(b.dataset.id),
+ 'view-snapshot':b=>showSnapshot(b.dataset.id),
+ 'export-snapshot':b=>exportSnapshot(b.dataset.id),
+ restore:b=>restoreDraft(b.dataset.key),
+ 'clear-draft':b=>clearDraft(b.dataset.key)
+};
 root.addEventListener('click',e=>{
  const nav=e.target.closest('[data-nav]');if(nav){e.preventDefault();cur=nav.dataset.nav;render();window.scrollTo(0,0);return}
- const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,t=b.dataset.t,id=b.dataset.id;
- if(act==='theme')setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
- else if(act==='navigate'){cur=b.dataset.to;render();window.scrollTo(0,0)}
- else if(act==='open')doOpen();else if(act==='save')doSave();else if(act==='export')exportData();else if(act==='report')exportReport();
- else if(act==='sample')loadSample();else if(act==='blank')newBlank();else if(act==='paste')openPaste();
- else if(act==='add')openForm(t,null,b.dataset.pid||'');
- else if(act==='quick-requirement')openForm('requirements',null,b.dataset.pid||'',{quick:true});
- else if(act==='quick-edit'){const r=DB[t]&&DB[t].find(x=>x.id===id);if(r)openForm(t,r,r.projectId||'',{quick:true})}
- else if(act==='edit'){const r=DB[t].find(x=>x.id===id);if(r)openForm(t,r,r.projectId||'')}
- else if(act==='params')editRules(id);
- else if(act==='archive'){const p=DB.projects.find(x=>x.id===id);if(p){const staged=clone(DB),row=staged.projects.find(x=>x.id===p.id);row.archived=p.archived==='是'?'否':'是';runBusinessUI(staged,'项目已'+(row.archived==='是'?'归档':'恢复')+'；关联记录保留')}}
- else if(act==='delete')deleteRecord(t,id);else if(act==='freeze')freezeSnapshot(id);else if(act==='view-snapshot')showSnapshot(id);else if(act==='export-snapshot')exportSnapshot(id);
- else if(act==='restore')restoreDraft(b.dataset.key);else if(act==='clear-draft')clearDraft(b.dataset.key);
+ const b=e.target.closest('[data-act]');if(!b)return;
+ const handler=Object.prototype.hasOwnProperty.call(UI_ACTIONS,b.dataset.act)?UI_ACTIONS[b.dataset.act]:null;
+ if(handler)handler(b);
 });
 document.getElementById('modal').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&b.dataset.act==='close'||e.target.classList.contains('modal'))closeModal();else if(b&&b.dataset.act==='errors')exportIssues()});
 document.addEventListener('keydown',e=>{const dialog=document.querySelector('#modal [role=dialog]');if(!dialog||document.getElementById('work-protection'))return;if(e.key==='Escape'){e.preventDefault();closeModal();return}
