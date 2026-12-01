@@ -8,6 +8,11 @@ permissions:
   contents: read
   pull-requests: write
 
+defaults:
+  run:
+    # "shell: bash" = bash -eo pipefail, so a failing command piped into tee fails the step.
+    shell: bash
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -38,7 +43,6 @@ jobs:
       - name: 0 Removed-symbol reference scan
         working-directory: pr
         run: |
-          set -o pipefail
           {
             echo "Direct calls to removed overview() (comment lines ignored):"
             hits=$(grep -nE '(^|[^A-Za-z0-9_.$])overview\(' source/*.js | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)

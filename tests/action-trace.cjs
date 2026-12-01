@@ -74,6 +74,15 @@ const html = path.resolve(htmlArg), out = path.resolve(outArg);
     return { rows, navs, aborted: null };
   });
 
+  // Normalise run-specific values (HTML file path, random dataset UUIDs) so that
+  // baseline and branch runs are comparable.
+  const fileUrl = 'file://' + html, encUrl = encodeURI('file://' + html);
+  const norm = v => typeof v !== 'string' ? v : v.split(encUrl).join('<HTML>').split(fileUrl).join('<HTML>')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<UUID>');
+  for (const r of result.rows) {
+    if (r.attrs) for (const k of Object.keys(r.attrs)) r.attrs[k] = norm(r.attrs[k]);
+    for (const k of ['label', 'modalTitle', 'toast', 'err']) if (r[k] != null) r[k] = norm(r[k]);
+  }
   const clicked = result.rows.filter(r => !r.skipped && !r.missing).length;
   const snap = { navs: result.navs, aborted: result.aborted, rows: result.rows, _env: { dialogs, pageErrors } };
   fs.mkdirSync(path.dirname(out), { recursive: true });
