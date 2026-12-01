@@ -93,6 +93,19 @@ jobs:
       - name: 10 Compare click behaviour
         run: node pr/tests/compare-golden.cjs out/click-base.json out/click-pr.json 2>&1 | tee "$LOGS/10-click-compare.log"
 
+      - name: 11 Stateful scenarios - parity and repeatability
+        run: |
+          {
+            for target in base pr pr-repeat; do
+              checkout=${target%-repeat}
+              timeout 240 node pr/tests/scenario-trace.cjs "$checkout/$HTML" "out/scenario-$target.json"
+            done
+            sha256sum out/scenario-{base,pr,pr-repeat}.json
+            cmp out/scenario-base.json out/scenario-pr.json
+            cmp out/scenario-pr.json out/scenario-pr-repeat.json
+            echo "Scenario traces byte-identical: main = branch = branch repeat."
+          } 2>&1 | tee "$LOGS/11-scenarios.log"
+
       - name: Post result to PR
         if: always() && github.event_name == 'pull_request'
         env:
