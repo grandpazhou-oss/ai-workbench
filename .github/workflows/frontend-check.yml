@@ -35,6 +35,17 @@ jobs:
         with:
           node-version: '24'
 
+      - name: 0 Removed-symbol reference scan
+        working-directory: pr
+        run: |
+          set -o pipefail
+          {
+            echo "Direct calls to removed overview():"
+            if grep -nE '(^|[^A-Za-z0-9_.$])overview\(' source/*.js; then echo "FOUND"; exit 1; else echo "none"; fi
+            echo "PAGES.overview assignment:"
+            grep -n 'PAGES.overview=' source/*.js
+          } 2>&1 | tee "$LOGS/0-ref-scan.log"
+
       - name: 1 Build baseline
         working-directory: base
         run: node source/build.mjs 2>&1 | tee "$LOGS/1-build-base.log"
