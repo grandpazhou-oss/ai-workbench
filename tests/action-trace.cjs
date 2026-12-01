@@ -1,5 +1,6 @@
 // Click every [data-act] button on every top-level page (sample data) and record
 // what each click leads to: dialog title, form id, resulting view, toast text.
+// Also exercises the shell navigation buttons (sidebar / mobile menu) outside #page.
 // Used to prove that refactoring click handlers does not change behaviour.
 // File/data side-effect actions are recorded but not clicked. confirm() is dismissed.
 // Usage: node tests/action-trace.cjs <built.html> <out.json>
@@ -15,7 +16,7 @@ const html = path.resolve(htmlArg), out = path.resolve(outArg);
   const launch = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH }
     : { channel: process.env.AIWB_BROWSER_CHANNEL || 'chrome' };
   const browser = await chromium.launch({ headless: true, ...launch });
-  const context = await browser.newContext({ acceptDownloads: false });
+  const context = await browser.newContext({ acceptDownloads: false, viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
   const dialogs = [];
   let dialogMode = 'accept';
@@ -74,6 +75,37 @@ const html = path.resolve(htmlArg), out = path.resolve(outArg);
     return { rows, navs, aborted: null };
   });
 
+  // Shell navigation buttons (outside #page): sidebar collapse on desktop, menu open/close on narrow screens.
+  const shellState = () => page.evaluate(() => {
+    const wb = document.getElementById('wb');
+    return {
+      navCollapsed: wb.classList.contains('nav-collapsed'),
+      navOpen: wb.classList.contains('nav-open'),
+      sidebarExpanded: document.getElementById('sidebar-toggle').getAttribute('aria-expanded'),
+      sidebarLabel: document.getElementById('sidebar-toggle').getAttribute('aria-label'),
+      navToggleExpanded: document.getElementById('nav-toggle').getAttribute('aria-expanded'),
+      ledgerOpen: document.getElementById('ledger-nav').open,
+      workspaceInert: !!document.getElementById('workspace').inert,
+      bodyNavigationOpen: document.body.classList.contains('navigation-open'),
+      focusedAct: document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.act || null : null
+    };
+  });
+  const clickSel = sel => page.evaluate(s => { const el = document.querySelector(s); if (!el) return 'missing'; el.click(); return 'clicked'; }, sel);
+  const shell = [];
+  const step = async (label, fn) => { const r = fn ? await fn() : null; await page.waitForTimeout(80); shell.push({ label, r, state: await shellState() }); };
+  await step('desktop: initial');
+  await step('desktop: sidebar-toggle (collapse)', () => clickSel('#sidebar-toggle'));
+  await step('desktop: sidebar-toggle (expand)', () => clickSel('#sidebar-toggle'));
+  await step('desktop: nav-toggle (no-op on desktop)', () => clickSel('#nav-toggle'));
+  await page.setViewportSize({ width: 800, height: 900 });
+  await step('mobile: initial');
+  await step('mobile: nav-toggle (open)', () => clickSel('#nav-toggle'));
+  await step('mobile: nav-close button', () => clickSel('#main-nav .mobile-nav-close'));
+  await step('mobile: nav-toggle (open again)', () => clickSel('#nav-toggle'));
+  await step('mobile: nav-close backdrop', () => clickSel('.nav-backdrop'));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await step('desktop: restored');
+
   // Normalise run-specific values (HTML file path, random dataset UUIDs) so that
   // baseline and branch runs are comparable.
   const fileUrl = 'file://' + html, encUrl = encodeURI('file://' + html);
@@ -84,7 +116,7 @@ const html = path.resolve(htmlArg), out = path.resolve(outArg);
     for (const k of ['label', 'modalTitle', 'toast', 'err']) if (r[k] != null) r[k] = norm(r[k]);
   }
   const clicked = result.rows.filter(r => !r.skipped && !r.missing).length;
-  const snap = { navs: result.navs, aborted: result.aborted, rows: result.rows, _env: { dialogs, pageErrors } };
+  const snap = { navs: result.navs, aborted: result.aborted, rows: result.rows, shell, _env: { dialogs, pageErrors } };
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(snap, null, 2));
   await browser.close();
@@ -92,6 +124,9 @@ const html = path.resolve(htmlArg), out = path.resolve(outArg);
   console.log(`pages: ${result.navs.length} (${result.navs.join(', ')})`);
   console.log(`buttons: ${result.rows.length}, clicked: ${clicked}, skipped: ${result.rows.filter(r => r.skipped).length}, missing: ${result.rows.filter(r => r.missing).length}`);
   console.log(`distinct actions: ${acts.length} -> ${acts.join(', ')}`);
+  console.log('shell steps:');
+  for (const s of shell) console.log(`  ${s.label}: collapsed=${s.state.navCollapsed} open=${s.state.navOpen} sidebar=${s.state.sidebarExpanded} menu=${s.state.navToggleExpanded} ledger=${s.state.ledgerOpen} inert=${s.state.workspaceInert}${s.r === 'missing' ? ' (ELEMENT MISSING)' : ''}`);
   console.log(`dialogs dismissed: ${dialogs.length}, page errors: ${pageErrors.length}${result.aborted ? ', ABORTED: ' + result.aborted : ''}`);
   if (!clicked) { console.error('No buttons clicked; trace is meaningless.'); process.exit(1); }
+  if (shell.some(s => s.r === 'missing')) { console.error('Shell button missing; shell trace is meaningless.'); process.exit(1); }
 })().catch(e => { console.error(e); process.exit(1); });
