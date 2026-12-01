@@ -11,7 +11,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       HTML: AI推进管理工作台_v1.3.1_20261113.html
       CHROME_PATH: /usr/bin/google-chrome
@@ -80,6 +80,15 @@ jobs:
         working-directory: pr
         run: timeout 300 xvfb-run -a node tests/v131-calendar.cjs 2>&1 | tee "$LOGS/7-calendar.log"
 
+      - name: 8 Click trace - baseline
+        run: timeout 400 node pr/tests/action-trace.cjs "base/$HTML" out/click-base.json 2>&1 | tee "$LOGS/8-click-base.log"
+
+      - name: 9 Click trace - branch
+        run: timeout 400 node pr/tests/action-trace.cjs "pr/$HTML" out/click-pr.json 2>&1 | tee "$LOGS/9-click-pr.log"
+
+      - name: 10 Compare click behaviour
+        run: node pr/tests/compare-golden.cjs out/click-base.json out/click-pr.json 2>&1 | tee "$LOGS/10-click-compare.log"
+
       - name: Post result to PR
         if: always() && github.event_name == 'pull_request'
         env:
@@ -89,12 +98,11 @@ jobs:
           {
             echo "### frontend-check #${{ github.run_number }}: ${STATUS}"
             echo "commit ${{ github.event.pull_request.head.sha }}"
-            for f in "$LOGS"/*.log; do
-              [ -f "$f" ] || continue
+            for f in $(ls "$LOGS"/*.log 2>/dev/null | sort -V); do
               echo "<details><summary>$(basename "$f")</summary>"
               echo
               echo '```'
-              tail -n 60 "$f" | cut -c1-400
+              tail -n 60 "$f" | cut -c1-600
               echo '```'
               echo "</details>"
             done
