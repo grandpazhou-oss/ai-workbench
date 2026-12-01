@@ -40,8 +40,9 @@ jobs:
         run: |
           set -o pipefail
           {
-            echo "Direct calls to removed overview():"
-            if grep -nE '(^|[^A-Za-z0-9_.$])overview\(' source/*.js; then echo "FOUND"; exit 1; else echo "none"; fi
+            echo "Direct calls to removed overview() (comment lines ignored):"
+            hits=$(grep -nE '(^|[^A-Za-z0-9_.$])overview\(' source/*.js | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)
+            if [ -n "$hits" ]; then echo "$hits"; echo "FOUND"; exit 1; else echo "none"; fi
             echo "PAGES.overview assignment:"
             grep -n 'PAGES.overview=' source/*.js
           } 2>&1 | tee "$LOGS/0-ref-scan.log"
